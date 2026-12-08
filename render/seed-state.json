@@ -1,0 +1,55 @@
+{
+  "watchlists": {
+    "Main": [
+      "YAHOO:^NSEI",
+      "YAHOO:^NSEBANK",
+      "YAHOO:NIFTY_FIN_SERVICE.NS",
+      "YAHOO:RELIANCE.NS",
+      "YAHOO:HDFCBANK.NS",
+      "YAHOO:ICICIBANK.NS",
+      "YAHOO:INFY.NS",
+      "YAHOO:TCS.NS",
+      "YAHOO:SBIN.NS",
+      "YAHOO:BHARTIARTL.NS",
+      "YAHOO:ITC.NS",
+      "YAHOO:LT.NS",
+      "YAHOO:AXISBANK.NS",
+      "YAHOO:KOTAKBANK.NS",
+      "YAHOO:MARUTI.NS",
+      "YAHOO:BAJFINANCE.NS",
+      "YAHOO:SUNPHARMA.NS"
+    ]
+  },
+  "activeWatchlist": "Main",
+  "panes": [
+    {
+      "symbol": "YAHOO:^NSEI",
+      "tf": "1m",
+      "type": "candles",
+      "indicators": [
+        {
+          "uid": "imxee2rb32",
+          "id": "custom:nifty-orb-40",
+          "params": {}
+        }
+      ],
+      "compare": [],
+      "log": false
+    }
+  ],
+  "layout": "1",
+  "drawings": {
+    "YAHOO:^NSEI": []
+  },
+  "settings": {
+    "theme": "dark",
+    "volume": true,
+    "bars": 3000,
+    "utc": false,
+    "stayInDrawMode": false,
+    "syncCrosshair": false
+  },
+  "paper": null,
+  "strategies": {},
+  "active": 0
+}

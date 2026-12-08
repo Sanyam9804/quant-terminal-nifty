@@ -1,0 +1,25 @@
+# Render Blueprint for Quant Terminal (NIFTY). Create it with: Render dashboard > New > Blueprint.
+services:
+  - type: web
+    name: quant-terminal-nifty
+    runtime: node
+    region: singapore          # closest Render region to India
+    plan: starter              # paid, always on. Free plans sleep after ~15 min, which stops alerts.
+    buildCommand: echo "no build step"
+    startCommand: node render/render-server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: QT_PASS           # you type this in the dashboard, 8+ characters
+        sync: false
+      - key: QT_USER
+        value: trader
+      - key: QT_WEBHOOK_URL    # Discord / Slack / Telegram URL, optional but recommended
+        sync: false
+      - key: QT_DATA_DIR
+        value: /var/data
+      - key: NODE_VERSION
+        value: "22"
+    disk:
+      name: qt-data
+      mountPath: /var/data
+      sizeGB: 1
