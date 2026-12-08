@@ -1,0 +1,44 @@
+name: Deploy NIFTY ORB 40 page
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/pages.yml", "custom/nifty-orb-40.js"]
+  schedule:
+    # Refresh data every 5 minutes, Mon-Fri, 9:00-15:55 IST (GitHub may delay runs)
+    - cron: "*/5 3-10 * * 1-5"
+    # One refresh after the close so the final candles are included
+    - cron: "10 10 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Use the current indicator rules
+        run: cp custom/nifty-orb-40.js site/orb.js
+      - name: Fetch NIFTY candles
+        run: node site/fetch-data.mjs
+      - run: rm site/fetch-data.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

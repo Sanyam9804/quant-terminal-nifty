@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIFTY ORB 40</title>
+<style>
+  :root { --bg:#0e1116; --panel:#161b22; --line:#2a313c; --text:#e6edf3; --muted:#8b949e; --call:#26a69a; --put:#ef5350; --range:#fdd835; }
+  @media (prefers-color-scheme: light) { :root { --bg:#ffffff; --panel:#f6f8fa; --line:#d0d7de; --text:#1f2328; --muted:#57606a; --call:#0f8a7d; --put:#d1332f; --range:#b08800; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1200px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:0 0 2px; }
+  .sub { color:var(--muted); margin:0 0 14px; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+  select { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .card b { display:block; font-size:18px; font-variant-numeric:tabular-nums; }
+  .card span { color:var(--muted); font-size:12px; }
+  #chart { height:560px; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  #sigs { margin:12px 0; }
+  .sig { display:inline-block; margin:0 8px 6px 0; padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:var(--panel); font-variant-numeric:tabular-nums; }
+  .call { color:var(--call); border-color:var(--call); } .put { color:var(--put); border-color:var(--put); }
+  .note { color:var(--muted); font-size:12px; margin-top:14px; }
+  @media (max-width:600px){ #chart{height:420px;} }
+</style>
+</head>
+<body>
+<main>
+  <h1>NIFTY 50 &middot; Opening Range Breakout (40 points)</h1>
+  <p class="sub" id="status">Loading&hellip;</p>
+  <div class="bar">
+    <label>Session <select id="day"></select></label>
+    <label><input type="checkbox" id="all"> Every new cross (off = first CALL and first PUT of the day)</label>
+  </div>
+  <div class="grid" id="stats"></div>
+  <div id="chart"></div>
+  <div id="sigs"></div>
+  <p class="note">
+    Rules: range = 9:15&ndash;9:45 IST. From 9:45, a call line sits 40 points above the range high and a put line 40 points below the range low.
+    A 1-minute candle that <em>closes</em> above the call line is <b>CALL BUY</b>; one that closes below the put line is <b>PUT BUY</b>.
+    Index points only, not option prices. Data: Yahoo Finance (unofficial, may lag), refreshed about every 5 minutes. Not financial advice.
+  </p>
+</main>
+<script src="lightweight-charts.standalone.production.js"></script>
+<script type="module">
+import ind from "./orb.js";
+const LW = window.LightweightCharts;
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const OFF = 19800; // show IST on the axis
+const dayOf = (t) => Math.floor((t + OFF) / 86400);
+const dayLabel = (d) => new Date(d * 86400000).toISOString().slice(0, 10);
+const fmt = (n) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const chart = LW.createChart(document.getElementById("chart"), {
+  autoSize: true,
+  layout: { background: { color: css("--bg") }, textColor: css("--muted") },
+  grid: { vertLines: { color: css("--line") }, horzLines: { color: css("--line") } },
+  rightPriceScale: { borderColor: css("--line") },
+  timeScale: { borderColor: css("--line"), timeVisible: true, secondsVisible: false },
+  crosshair: { mode: 0 },
+});
+const candles = chart.addSeries(LW.CandlestickSeries, { upColor: css("--call"), downColor: css("--put"), borderVisible: false, wickUpColor: css("--call"), wickDownColor: css("--put") });
+const mk = (color, w = 2) => chart.addSeries(LW.LineSeries, { color, lineWidth: w, lastValueVisible: false, priceLineVisible: false });
+const sHigh = mk(css("--range")), sLow = mk(css("--range")), sUp = mk(css("--call")), sDown = mk(css("--put"));
+const markers = LW.createSeriesMarkers(candles, []);
+
+let data = null;
+const daySel = document.getElementById("day"), allBox = document.getElementById("all");
+
+async function load() {
+  try {
+    data = await (await fetch("data.json?" + Date.now())).json();
+  } catch { document.getElementById("status").textContent = "Could not load data.json"; return; }
+  const bars = data.bars.map(([time, open, high, low, close]) => ({ time, open, high, low, close }));
+  data.b = bars;
+  const days = [...new Set(bars.map((b) => dayOf(b.time)))];
+  const prev = daySel.value;
+  daySel.innerHTML = days.slice().reverse().map((d) => `<option value="${d}">${dayLabel(d)}</option>`).join("");
+  if (prev && days.includes(Number(prev))) daySel.value = prev;
+  const age = Math.round((Date.now() / 1000 - data.updated) / 60);
+  document.getElementById("status").textContent = `${data.symbol} · 1-minute candles · ${data.source} · data updated ${age} min ago (${new Date(data.updated * 1000).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST)`;
+  render();
+}
+
+function render() {
+  if (!data) return;
+  const bars = data.b, d = Number(daySel.value);
+  const p = { ...Object.fromEntries(ind.inputs.map((i) => [i.key, i.default])), mode: allBox.checked ? "Every new cross" : "First per side each day" };
+  const o = ind.calc(bars, p, {});
+  const idx = bars.map((b, i) => i).filter((i) => dayOf(bars[i].time) === d);
+  const t = (i) => bars[i].time + OFF;
+  const line = (arr) => idx.map((i) => (Number.isNaN(arr[i]) ? { time: t(i) } : { time: t(i), value: arr[i] }));
+  candles.setData(idx.map((i) => ({ time: t(i), open: bars[i].open, high: bars[i].high, low: bars[i].low, close: bars[i].close })));
+  sHigh.setData(line(o.rangeHigh)); sLow.setData(line(o.rangeLow)); sUp.setData(line(o.upper)); sDown.setData(line(o.lower));
+  const ms = o.markers.filter((m) => dayOf(m.time) === d);
+  markers.setMarkers(ms.map((m) => ({ time: m.time + OFF, position: m.position, shape: m.shape, color: m.color, text: m.text })));
+  chart.timeScale().fitContent();
+
+  const last = idx.at(-1), done = idx.filter((i) => !Number.isNaN(o.upper[i]));
+  const rh = o.rangeHigh[last], rl = o.rangeLow[last];
+  const stat = (label, val, color) => `<div class="card"><span>${label}</span><b${color ? ` style="color:${color}"` : ""}>${val}</b></div>`;
+  document.getElementById("stats").innerHTML =
+    stat("Range high (9:15–9:45)", Number.isNaN(rh) ? "—" : fmt(rh), css("--range")) +
+    stat("Range low", Number.isNaN(rl) ? "—" : fmt(rl), css("--range")) +
+    stat("Call line (+40)", done.length ? fmt(o.upper[last]) : "—", css("--call")) +
+    stat("Put line (−40)", done.length ? fmt(o.lower[last]) : "—", css("--put")) +
+    stat("Last close", fmt(bars[last].close)) +
+    stat("Signals", `${ms.filter((m) => m.text === "CALL BUY").length} call · ${ms.filter((m) => m.text === "PUT BUY").length} put`);
+  const tm = (s) => new Date((s + OFF) * 1000).toISOString().slice(11, 16);
+  document.getElementById("sigs").innerHTML = ms.length ? ms.map((m) => { const b = bars.find((x) => x.time === m.time); return `<span class="sig ${m.text === "CALL BUY" ? "call" : "put"}">${m.text} ${tm(m.time)} @ ${fmt(b.close)}</span>`; }).join("") : '<span class="sub">No signal this session.</span>';
+}
+daySel.onchange = render; allBox.onchange = render;
+load(); setInterval(load, 60000);
+</script>
+</body>
+</html>
