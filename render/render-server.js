@@ -141,3 +141,9 @@ async function setup() {
   } catch (e) { console.log("NIFTY DATA CHECK ERROR:", e.message); }
 }
 setup().catch((e) => console.log("setup error:", e.message));
+
+// ---- free plan: ping our own public address every 10 minutes so Render doesn't put us to sleep ----
+const self = process.env.RENDER_EXTERNAL_URL;
+if (process.env.QT_KEEPALIVE === "1" && self) {
+  setInterval(() => fetch(`${self}/healthz`).then((r) => console.log(`keep-alive ${r.status}`)).catch((e) => console.log("keep-alive failed:", e.message)), 10 * 60 * 1000);
+}

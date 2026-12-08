@@ -4,7 +4,7 @@ services:
     name: quant-terminal-nifty
     runtime: node
     region: singapore          # closest Render region to India
-    plan: starter              # paid, always on. Free plans sleep after ~15 min, which stops alerts.
+    plan: free                 # free: sleeps after ~15 min without visits unless the keep-alive below works
     buildCommand: echo "no build step"
     startCommand: node render/render-server.js
     healthCheckPath: /healthz
@@ -16,10 +16,8 @@ services:
       - key: QT_WEBHOOK_URL    # Discord / Slack / Telegram URL, optional but recommended
         sync: false
       - key: QT_DATA_DIR
-        value: /var/data
+        value: /tmp/qt-data      # free plans have no disk: saved data resets on each restart/deploy
+      - key: QT_KEEPALIVE
+        value: "1"
       - key: NODE_VERSION
         value: "22"
-    disk:
-      name: qt-data
-      mountPath: /var/data
-      sizeGB: 1
